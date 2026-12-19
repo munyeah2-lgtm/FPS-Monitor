@@ -14,7 +14,15 @@ class MainActivity : Activity() {
     private val white = Color.WHITE
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    super.onCreate(savedInstanceState)
+
+    if (!android.provider.Settings.canDrawOverlays(this)) {
+        val intent = android.content.Intent(
+            android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+            android.net.Uri.parse("package:$packageName")
+        )
+        startActivity(intent)
+    }
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
