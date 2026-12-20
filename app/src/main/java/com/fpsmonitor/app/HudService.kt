@@ -249,9 +249,12 @@ class HudService : Service() {
         }
 
         row.addView(
-            indicator,
-            LinearLayout.LayoutParams(dp(3), dp(25 * scale))
-        )
+    indicator,
+    LinearLayout.LayoutParams(
+        dp(3),
+        dp((25 * scale).toInt())
+    )
+)
 
         val label = TextView(this).apply {
             text = name
