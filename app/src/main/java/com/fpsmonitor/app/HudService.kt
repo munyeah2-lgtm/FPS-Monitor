@@ -6,6 +6,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Intent
+import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.PixelFormat
@@ -19,7 +20,6 @@ import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.content.Context
 import kotlin.math.abs
 
 class HudService : Service() {
@@ -42,19 +42,28 @@ class HudService : Service() {
 
     private var hudView: LinearLayout? = null
     private var collapsed = false
+
     private var startX = 0f
     private var startY = 0f
     private var initialX = 0
     private var initialY = 0
     private var moved = false
 
-    private fun dp(value: Int): Int =
-        (value * resources.displayMetrics.density).toInt()
+    private fun dp(value: Int): Int {
+        return (value * resources.displayMetrics.density).toInt()
+    }
 
     override fun onCreate() {
         super.onCreate()
-        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
-        prefs = getSharedPreferences("fps_settings", Context.MODE_PRIVATE)
+
+        windowManager =
+            getSystemService(WINDOW_SERVICE) as WindowManager
+
+        prefs = getSharedPreferences(
+            "fps_settings",
+            Context.MODE_PRIVATE
+        )
+
         createNotificationChannel()
     }
 
@@ -63,159 +72,320 @@ class HudService : Service() {
         flags: Int,
         startId: Int
     ): Int {
+
         when (intent?.action) {
+
             ACTION_START -> {
-                startForeground(NOTIFICATION_ID, buildNotification())
-                prefs.edit().putBoolean("hud_enabled", true).apply()
+                startForeground(
+                    NOTIFICATION_ID,
+                    buildNotification()
+                )
+
+                prefs.edit()
+                    .putBoolean("hud_enabled", true)
+                    .apply()
+
                 showHud()
             }
 
             ACTION_UPDATE -> {
-                if (hudView != null) {
+                showHud()
+            }
+
+            null -> {
+                if (prefs.getBoolean("hud_enabled", false)) {
+                    startForeground(
+                        NOTIFICATION_ID,
+                        buildNotification()
+                    )
                     showHud()
+                } else {
+                    stopSelf()
                 }
             }
         }
+
         return START_STICKY
     }
 
     private fun createNotificationChannel() {
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+
             val channel = NotificationChannel(
                 CHANNEL_ID,
                 "FPS Monitor HUD",
                 NotificationManager.IMPORTANCE_LOW
             )
-            channel.description = "Thông báo duy trì HUD nổi"
+
+            channel.description =
+                "Thông báo duy trì HUD nổi"
+
             val manager =
                 getSystemService(NotificationManager::class.java)
+
             manager.createNotificationChannel(channel)
         }
     }
 
     private fun buildNotification(): Notification {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Notification.Builder(this, CHANNEL_ID)
-                .setContentTitle("FPS Monitor")
-                .setContentText("HUD đang hoạt động")
-                .setSmallIcon(android.R.drawable.ic_menu_info_details)
-                .setOngoing(true)
-                .build()
-        } else {
-            @Suppress("DEPRECATION")
-            Notification.Builder(this)
-                .setContentTitle("FPS Monitor")
-                .setContentText("HUD đang hoạt động")
-                .setSmallIcon(android.R.drawable.ic_menu_info_details)
-                .setOngoing(true)
-                .build()
-        }
+
+        return Notification.Builder(this, CHANNEL_ID)
+            .setContentTitle("FPS Monitor")
+            .setContentText("HUD đang hoạt động")
+            .setSmallIcon(android.R.drawable.ic_menu_info_details)
+            .setOngoing(true)
+            .build()
     }
 
     private fun showHud() {
-        if (hudView != null) {
-            try {
-                windowManager.removeView(hudView)
-            } catch (_: Exception) {
-            }
-            hudView = null
+
+        // Lưu vị trí hiện tại trước khi dựng lại HUD.
+        if (::params.isInitialized && hudView != null) {
+            prefs.edit()
+                .putInt("hud_x", params.x)
+                .putInt("hud_y", params.y)
+                .apply()
         }
 
-        val size = prefs.getInt("size", 50).coerceIn(20, 100)
-        val scale = size / 50f
-        val transparency =
-            prefs.getInt("transparency", 15).coerceIn(0, 100)
+        hudView?.let {
+            try {
+                windowManager.removeView(it)
+            } catch (_: Exception) {
+            }
+        }
 
-        val alpha = ((100 - transparency) * 255 / 100)
-        val backgroundColor = Color.argb(alpha, 13, 20, 39)
+        hudView = null
+
+        val size = prefs.getInt("size", 50)
+            .coerceIn(20, 100)
+
+        val scale = size / 50f
+
+        val transparency = prefs.getInt(
+            "transparency",
+            15
+        ).coerceIn(0, 100)
+
+        val alpha = (100 - transparency) * 255 / 100
+
+        val backgroundColor = Color.argb(
+            alpha,
+            13,
+            20,
+            39
+        )
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(8), dp(7), dp(8), dp(7))
+
+            setPadding(
+                dp(8),
+                dp(7),
+                dp(8),
+                dp(7)
+            )
+
             background = GradientDrawable().apply {
                 setColor(backgroundColor)
                 cornerRadius = dp(12).toFloat()
-                setStroke(dp(1), Color.argb(160, 0, 180, 230))
+
+                setStroke(
+                    dp(1),
+                    Color.argb(160, 0, 180, 230)
+                )
             }
         }
 
         if (collapsed) {
+
+            // HUD thu gọn: thanh dọc nhỏ.
             val strip = View(this).apply {
+
                 background = GradientDrawable().apply {
                     setColor(cyan)
                     cornerRadius = dp(3).toFloat()
                 }
+
                 layoutParams = LinearLayout.LayoutParams(
-                    dp(4), dp(48)
+                    dp(3),
+                    dp(55)
                 ).apply {
                     gravity = Gravity.CENTER
                 }
             }
+
             root.addView(strip)
+
         } else {
-            val selected = listOf("FPS", "CPU", "GPU", "TEMP", "RAM")
-                .filter {
-                    prefs.getBoolean("metric_$it", true)
-                }
 
-            val layout = prefs.getInt("layout", 0)
-
-            val content = LinearLayout(this).apply {
-                orientation = when (layout) {
-                    1 -> LinearLayout.HORIZONTAL
-                    2 -> LinearLayout.HORIZONTAL
-                    else -> LinearLayout.VERTICAL
-                }
+            val selectedMetrics = listOf(
+                "FPS",
+                "CPU",
+                "GPU",
+                "TEMP",
+                "RAM"
+            ).filter {
+                prefs.getBoolean("metric_$it", true)
             }
 
-            selected.forEachIndexed { index, name ->
-                val item = createMetric(name, scale)
+            val layout = prefs.getInt(
+                "layout",
+                0
+            ).coerceIn(0, 2)
 
-                if (layout == 2) {
-                    val wrapper = LinearLayout(this).apply {
+            when (layout) {
+
+                // BỐ CỤC DỌC
+                0 -> {
+
+                    val content = LinearLayout(this).apply {
                         orientation = LinearLayout.VERTICAL
-                        addView(item)
                     }
-                    val lp = LinearLayout.LayoutParams(
-                        0, -2, 1f
-                    )
-                    lp.setMargins(dp(2), dp(2), dp(2), dp(2))
 
-                    if (index % 2 == 0) {
-                        val column = LinearLayout(this).apply {
-                            orientation = LinearLayout.VERTICAL
-                        }
-                        column.addView(wrapper, lp)
-                        content.addView(column)
-                    } else {
-                        val column = content.getChildAt(content.childCount - 1)
-                                as? LinearLayout
-                        column?.addView(wrapper, lp)
+                    selectedMetrics.forEach { name ->
+
+                        val item = createMetric(
+                            name,
+                            scale,
+                            false
+                        )
+
+                        val lp = LinearLayout.LayoutParams(
+                            -1,
+                            -2
+                        )
+
+                        lp.setMargins(
+                            dp(2),
+                            dp(2),
+                            dp(2),
+                            dp(2)
+                        )
+
+                        content.addView(item, lp)
                     }
-                } else {
-                    val lp = LinearLayout.LayoutParams(
-                        if (layout == 1) -2 else -1,
-                        -2
-                    )
-                    lp.setMargins(dp(2), dp(2), dp(2), dp(2))
-                    content.addView(item, lp)
+
+                    root.addView(content)
+                }
+
+                // BỐ CỤC NGANG
+                1 -> {
+
+                    val content = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                    }
+
+                    selectedMetrics.forEach { name ->
+
+                        val item = createMetric(
+                            name,
+                            scale,
+                            true
+                        )
+
+                        val lp = LinearLayout.LayoutParams(
+                            0,
+                            -2,
+                            1f
+                        )
+
+                        lp.setMargins(
+                            dp(2),
+                            dp(2),
+                            dp(2),
+                            dp(2)
+                        )
+
+                        content.addView(item, lp)
+                    }
+
+                    root.addView(content)
+                }
+
+                // BỐ CỤC VUÔNG
+                2 -> {
+
+                    val content = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                    }
+
+                    selectedMetrics.chunked(2).forEach { rowNames ->
+
+                        val row = LinearLayout(this).apply {
+                            orientation = LinearLayout.HORIZONTAL
+                            gravity = Gravity.CENTER_VERTICAL
+                        }
+
+                        rowNames.forEach { name ->
+
+                            val item = createMetric(
+                                name,
+                                scale,
+                                true
+                            )
+
+                            val lp = LinearLayout.LayoutParams(
+                                0,
+                                -2,
+                                1f
+                            )
+
+                            lp.setMargins(
+                                dp(2),
+                                dp(2),
+                                dp(2),
+                                dp(2)
+                            )
+
+                            row.addView(item, lp)
+                        }
+
+                        // Nếu hàng cuối chỉ có một chỉ số.
+                        if (rowNames.size == 1) {
+                            val empty = View(this)
+                            row.addView(
+                                empty,
+                                LinearLayout.LayoutParams(
+                                    0,
+                                    dp(1),
+                                    1f
+                                )
+                            )
+                        }
+
+                        content.addView(row)
+                    }
+
+                    root.addView(content)
                 }
             }
 
-            root.addView(content)
+            if (selectedMetrics.isEmpty()) {
+                val emptyText = TextView(this).apply {
+                    text = "Chưa chọn chỉ số"
+                    textSize = 11f
+                    setTextColor(muted)
+                }
+                root.addView(emptyText)
+            }
         }
-
-        val type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
 
         params = WindowManager.LayoutParams(
             if (collapsed) dp(20) else -2,
             -2,
-            type,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                     WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+
             PixelFormat.TRANSLUCENT
+
         ).apply {
+
             gravity = Gravity.TOP or Gravity.START
+
             x = prefs.getInt("hud_x", dp(12))
             y = prefs.getInt("hud_y", dp(150))
         }
@@ -228,48 +398,89 @@ class HudService : Service() {
 
         try {
             windowManager.addView(root, params)
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             hudView = null
             stopSelf()
         }
     }
 
-    private fun createMetric(name: String, scale: Float): LinearLayout {
+    private fun createMetric(
+        name: String,
+        scale: Float,
+        compact: Boolean
+    ): LinearLayout {
+
         val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+
+            orientation = if (compact) {
+                LinearLayout.VERTICAL
+            } else {
+                LinearLayout.HORIZONTAL
+            }
+
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4), dp(5), dp(5), dp(5))
+
+            setPadding(
+                dp(4),
+                dp(5),
+                dp(5),
+                dp(5)
+            )
         }
 
+        // Thanh màu chỉ báo.
         val indicator = View(this).apply {
+
             background = GradientDrawable().apply {
                 setColor(cyan)
                 cornerRadius = dp(3).toFloat()
             }
         }
 
-        row.addView(
-    indicator,
-    LinearLayout.LayoutParams(
-        dp(3),
-        dp((25 * scale).toInt())
-    )
-)
+        val indicatorParams =
+            if (compact) {
+                LinearLayout.LayoutParams(
+                    dp(25),
+                    dp(3)
+                )
+            } else {
+                LinearLayout.LayoutParams(
+                    dp(3),
+                    dp((25 * scale).toInt())
+                )
+            }
 
+        row.addView(
+            indicator,
+            indicatorParams
+        )
+
+        // Tên chỉ số.
         val label = TextView(this).apply {
+
             text = name
             textSize = 10f * scale
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(muted)
-            setPadding(dp(6), 0, dp(5), 0)
+
+            setPadding(
+                if (compact) 0 else dp(6),
+                if (compact) dp(3) else 0,
+                dp(5),
+                0
+            )
         }
 
         row.addView(label)
 
+        // Giá trị chỉ số.
         val value = TextView(this).apply {
+
             text = "--"
             textSize = 12f * scale
             typeface = Typeface.DEFAULT_BOLD
+
+            // Chưa có dữ liệu thật ở giai đoạn này.
             setTextColor(
                 when (name) {
                     "FPS", "TEMP" -> cyan
@@ -284,64 +495,95 @@ class HudService : Service() {
     }
 
     private fun handleTouch(event: MotionEvent): Boolean {
+
         when (event.action) {
+
             MotionEvent.ACTION_DOWN -> {
+
                 startX = event.rawX
                 startY = event.rawY
+
                 initialX = params.x
                 initialY = params.y
+
                 moved = false
+
                 return true
             }
 
             MotionEvent.ACTION_MOVE -> {
+
                 val dx = event.rawX - startX
                 val dy = event.rawY - startY
 
                 val threshold =
                     ViewConfiguration.get(this).scaledTouchSlop
 
-                if (abs(dx) > threshold || abs(dy) > threshold) {
+                if (
+                    abs(dx) > threshold ||
+                    abs(dy) > threshold
+                ) {
+
                     moved = true
+
                     params.x = initialX + dx.toInt()
                     params.y = initialY + dy.toInt()
 
                     try {
                         hudView?.let {
-                            windowManager.updateViewLayout(it, params)
+                            windowManager.updateViewLayout(
+                                it,
+                                params
+                            )
                         }
                     } catch (_: Exception) {
                     }
                 }
+
                 return true
             }
 
             MotionEvent.ACTION_UP -> {
+
                 if (moved) {
+
                     prefs.edit()
                         .putInt("hud_x", params.x)
                         .putInt("hud_y", params.y)
                         .apply()
+
                 } else {
+
+                    // Chạm để thu gọn hoặc mở rộng.
                     collapsed = !collapsed
                     showHud()
                 }
+
+                return true
+            }
+
+            MotionEvent.ACTION_CANCEL -> {
                 return true
             }
         }
+
         return true
     }
 
     override fun onDestroy() {
-        try {
-            hudView?.let {
+
+        hudView?.let {
+            try {
                 windowManager.removeView(it)
+            } catch (_: Exception) {
             }
-        } catch (_: Exception) {
         }
 
         hudView = null
-        prefs.edit().putBoolean("hud_enabled", false).apply()
+
+        prefs.edit()
+            .putBoolean("hud_enabled", false)
+            .apply()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -353,6 +595,7 @@ class HudService : Service() {
         super.onDestroy()
     }
 
-    override fun onBind(intent: Intent?): IBinder? = null
+    override fun onBind(intent: Intent?): IBinder? {
+        return null
+    }
 }
-
