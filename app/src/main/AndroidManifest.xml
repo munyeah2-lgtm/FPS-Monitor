@@ -1,14 +1,8 @@
 
-<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Quyền hiển thị HUD nổi -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-
-    <!-- Quyền chạy dịch vụ nền -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-
-    <!-- Quyền Foreground Service loại specialUse -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <application
@@ -30,7 +24,6 @@
 
         </activity>
 
-        <!-- HUD Foreground Service -->
         <service
             android:name=".HudService"
             android:exported="false"
