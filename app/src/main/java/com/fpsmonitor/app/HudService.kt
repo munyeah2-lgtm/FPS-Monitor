@@ -437,26 +437,84 @@ class HudService : Service() {
         return row
     }
 
-    private fun updateMetricValues() {
+    
+private fun updateMetricValues() {
 
-        if (collapsed || metricViews.isEmpty()) return
+    if (collapsed || metricViews.isEmpty()) return
 
-        val metrics = metricsReader.read()
+    val metrics = metricsReader.read()
 
-        val cpu = metrics.cpuPercent
+    // CPU
+    val cpu = metrics.cpuPercent
 
-        metricViews["CPU"]?.let { views ->
-            views.value.text = cpu?.let { "$it%" } ?: "--"
+    metricViews["CPU"]?.let { views ->
+        views.value.text = cpu?.let { "$it%" } ?: "--"
 
-            views.value.setTextColor(
-                if (cpu != null) cyan else muted
+        views.value.setTextColor(
+            if (cpu != null) cyan else muted
+        )
+
+        setIndicatorColor(
+            views.indicator,
+            if (cpu != null) cyan else muted
+        )
+    }
+
+    // RAM
+    val ram = metrics.ramPercent
+
+    metricViews["RAM"]?.let { views ->
+        views.value.text = ram?.let { "$it%" } ?: "--"
+
+        views.value.setTextColor(
+            if (ram != null) cyan else muted
+        )
+
+        setIndicatorColor(
+            views.indicator,
+            if (ram != null) cyan else muted
+        )
+    }
+
+    // NHIỆT ĐỘ PIN
+    val temperature = metrics.temperatureCelsius
+
+    metricViews["TEMP"]?.let { views ->
+
+        if (temperature != null) {
+
+            val color = if (temperature >= 38f) {
+                Color.RED
+            } else {
+                Color.YELLOW
+            }
+
+            views.value.text = String.format(
+                java.util.Locale.US,
+                "%.1f°C",
+                temperature
             )
+
+            views.value.setTextColor(color)
 
             setIndicatorColor(
                 views.indicator,
-                if (cpu != null) cyan else muted
+                color
+            )
+
+        } else {
+
+            views.value.text = "--"
+            views.value.setTextColor(muted)
+
+            setIndicatorColor(
+                views.indicator,
+                muted
             )
         }
+    }
+}
+
 
         val ram = metrics.ramPercent
 
