@@ -167,16 +167,12 @@ class HudService : Service() {
     private fun showHud() {
 
         if (hudView != null) {
-            val oldParams = hudView?.let {
-                windowManager.let { wm ->
-                    try {
-                        prefs.edit()
-                            .putInt("hud_x", params.x)
-                            .putInt("hud_y", params.y)
-                            .apply()
-                    } catch (_: Exception) {
-                    }
-                }
+            try {
+                prefs.edit()
+                    .putInt("hud_x", params.x)
+                    .putInt("hud_y", params.y)
+                    .apply()
+            } catch (_: Exception) {
             }
         }
 
@@ -437,85 +433,77 @@ class HudService : Service() {
         return row
     }
 
-    
-
-private fun updateMetricValues() {
-
-    if (collapsed || metricViews.isEmpty()) return
-
-    val metrics = metricsReader.read()
-
-    // CPU
-    val cpu = metrics.cpuPercent
-
-    metricViews["CPU"]?.let { views ->
-        views.value.text = cpu?.let { "$it%" } ?: "--"
-
-        views.value.setTextColor(
-            if (cpu != null) cyan else muted
-        )
-
-        setIndicatorColor(
-            views.indicator,
-            if (cpu != null) cyan else muted
-        )
-    }
-
-    // RAM
-    val ram = metrics.ramPercent
-
-    metricViews["RAM"]?.let { views ->
-        views.value.text = ram?.let { "$it%" } ?: "--"
-
-        views.value.setTextColor(
-            if (ram != null) cyan else muted
-        )
-
-        setIndicatorColor(
-            views.indicator,
-            if (ram != null) cyan else muted
-        )
-    }
-
-    // NHIỆT ĐỘ
-    val temperature = metrics.temperatureCelsius
-
-    metricViews["TEMP"]?.let { views ->
-
-        if (temperature != null) {
-
-            val color = if (temperature >= 38f) {
-                Color.RED
-            } else {
-                Color.YELLOW
-            }
-
-            views.value.text = String.format(
-                java.util.Locale.US,
-                "%.1f°C",
-                temperature
-            )
-
-            views.value.setTextColor(color)
-
-            setIndicatorColor(
-                views.indicator,
-                color
-            )
-
-        } else {
-
-            views.value.text = "--"
-            views.value.setTextColor(muted)
-
-            setIndicatorColor(
-                views.indicator,
-                muted
-            )
+    // Đổi màu thanh chỉ báo
+    private fun setIndicatorColor(
+        indicator: View,
+        color: Int
+    ) {
+        indicator.background = GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(3).toFloat()
         }
     }
-}
 
+    // Cập nhật CPU, RAM và nhiệt độ pin
+    private fun updateMetricValues() {
+
+        if (collapsed || metricViews.isEmpty()) return
+
+        val metrics = metricsReader.read()
+
+        // CPU
+        val cpuViews = metricViews["CPU"]
+        if (cpuViews != null) {
+            val cpu = metrics.cpuPercent
+
+            cpuViews.value.text = cpu?.let { "$it%" } ?: "--"
+
+            val color = if (cpu != null) cyan else muted
+            cpuViews.value.setTextColor(color)
+            setIndicatorColor(cpuViews.indicator, color)
+        }
+
+        // RAM
+        val ramViews = metricViews["RAM"]
+        if (ramViews != null) {
+            val ram = metrics.ramPercent
+
+            ramViews.value.text = ram?.let { "$it%" } ?: "--"
+
+            val color = if (ram != null) cyan else muted
+            ramViews.value.setTextColor(color)
+            setIndicatorColor(ramViews.indicator, color)
+        }
+
+        // NHIỆT ĐỘ PIN
+        val tempViews = metricViews["TEMP"]
+        if (tempViews != null) {
+            val temperature = metrics.temperatureCelsius
+
+            if (temperature != null && temperature >= 1f) {
+
+                val color = if (temperature >= 38f) {
+                    Color.RED
+                } else {
+                    Color.YELLOW
+                }
+
+                tempViews.value.text = String.format(
+                    java.util.Locale.US,
+                    "%.1f°C",
+                    temperature
+                )
+
+                tempViews.value.setTextColor(color)
+                setIndicatorColor(tempViews.indicator, color)
+
+            } else {
+                tempViews.value.text = "--"
+                tempViews.value.setTextColor(muted)
+                setIndicatorColor(tempViews.indicator, muted)
+            }
+        }
+    }
 
     private fun handleTouch(event: MotionEvent): Boolean {
 
