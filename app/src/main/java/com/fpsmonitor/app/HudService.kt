@@ -438,6 +438,7 @@ class HudService : Service() {
     }
 
     
+
 private fun updateMetricValues() {
 
     if (collapsed || metricViews.isEmpty()) return
@@ -476,7 +477,7 @@ private fun updateMetricValues() {
         )
     }
 
-    // NHIỆT ĐỘ PIN
+    // NHIỆT ĐỘ
     val temperature = metrics.temperatureCelsius
 
     metricViews["TEMP"]?.let { views ->
@@ -515,29 +516,6 @@ private fun updateMetricValues() {
     }
 }
 
-
-        val ram = metrics.ramPercent
-
-        metricViews["RAM"]?.let { views ->
-            views.value.text = ram?.let { "$it%" } ?: "--"
-
-            views.value.setTextColor(
-                if (ram != null) cyan else muted
-            )
-
-            setIndicatorColor(
-                views.indicator,
-                if (ram != null) cyan else muted
-            )
-        }
-    }
-
-    private fun setIndicatorColor(view: View, color: Int) {
-        view.background = GradientDrawable().apply {
-            setColor(color)
-            cornerRadius = dp(3).toFloat()
-        }
-    }
 
     private fun handleTouch(event: MotionEvent): Boolean {
 
