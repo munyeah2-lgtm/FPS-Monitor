@@ -2,6 +2,7 @@
 package com.fpsmonitor.app
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.os.Bundle
 import android.content.Intent
 import android.net.Uri
@@ -13,6 +14,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.*
 import android.content.Context
+import android.content.pm.PackageManager
 
 class MainActivity : Activity() {
 
@@ -31,6 +33,7 @@ class MainActivity : Activity() {
     private lateinit var layoutGroup: RadioGroup
     private lateinit var sizeSeek: SeekBar
     private lateinit var transparencySeek: SeekBar
+    private lateinit var gameCountText: TextView
 
     private val metricNames = listOf("FPS", "CPU", "GPU", "TEMP", "RAM")
 
@@ -42,6 +45,9 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         updateStatus()
+        if (::gameCountText.isInitialized) {
+            updateGameCount()
+        }
     }
 
     private fun dp(value: Int): Int =
@@ -101,6 +107,7 @@ class MainActivity : Activity() {
         }
         statusCard.addView(hudButton)
 
+        // BỐ CỤC HUD
         addSectionTitle(root, "BỐ CỤC HUD")
 
         val layoutCard = makeCard()
@@ -134,6 +141,7 @@ class MainActivity : Activity() {
             updateService()
         }
 
+        // KÍCH THƯỚC HUD
         addSectionTitle(root, "KÍCH THƯỚC HUD")
 
         val sizeCard = makeCard()
@@ -150,6 +158,7 @@ class MainActivity : Activity() {
             updateService()
         }
 
+        // ĐỘ TRONG SUỐT
         addSectionTitle(root, "ĐỘ TRONG SUỐT")
 
         val transparencyCard = makeCard()
@@ -166,6 +175,7 @@ class MainActivity : Activity() {
             updateService()
         }
 
+        // HIỂN THỊ CHỈ SỐ
         addSectionTitle(root, "HIỂN THỊ CHỈ SỐ")
 
         val metricsCard = makeCard()
@@ -186,6 +196,40 @@ class MainActivity : Activity() {
             metricsCard.addView(check)
         }
 
+        // QUẢN LÝ GAME
+        addSectionTitle(root, "QUẢN LÝ GAME")
+
+        val gameCard = makeCard()
+        root.addView(gameCard)
+
+        val gameDescription = TextView(this).apply {
+            text = "Chọn những ứng dụng mà bạn muốn FPS Monitor tự động nhận diện là game."
+            textSize = 13f
+            setTextColor(muted)
+        }
+        gameCard.addView(gameDescription)
+
+        gameCountText = TextView(this).apply {
+            textSize = 14f
+            setTextColor(cyan)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, dp(12), 0, dp(8))
+        }
+        gameCard.addView(gameCountText)
+
+        val chooseGameButton = Button(this).apply {
+            text = "CHỌN ỨNG DỤNG"
+            setTextColor(navy)
+            setBackgroundColor(cyan)
+            setOnClickListener {
+                showInstalledApps()
+            }
+        }
+        gameCard.addView(chooseGameButton)
+
+        updateGameCount()
+
+        // HƯỚNG DẪN
         addSectionTitle(root, "HƯỚNG DẪN")
 
         val help = TextView(this).apply {
@@ -202,14 +246,105 @@ class MainActivity : Activity() {
         root.addView(help)
     }
 
+    private fun showInstalledApps() {
+        val pm = packageManager
+
+        val intent = Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_LAUNCHER)
+        }
+
+        val apps = try {
+            pm.queryIntentActivities(intent, 0)
+                .mapNotNull { resolveInfo ->
+                    val packageName =
+                        resolveInfo.activityInfo?.packageName ?: return@mapNotNull null
+
+                    if (packageName == this.packageName) {
+                        return@mapNotNull null
+                    }
+
+                    val appName = resolveInfo.loadLabel(pm).toString()
+
+                    InstalledApp(
+                        packageName = packageName,
+                        appName = appName,
+                        icon = resolveInfo.loadIcon(pm),
+                        isGame = prefs.getBoolean("game_$packageName", false)
+                    )
+                }
+                .distinctBy { it.packageName }
+                .sortedBy { it.appName.lowercase() }
+                .toMutableList()
+        } catch (e: Exception) {
+            Toast.makeText(
+                this,
+                "Không thể tải danh sách ứng dụng.",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+
+        if (apps.isEmpty()) {
+            Toast.makeText(
+                this,
+                "Không tìm thấy ứng dụng nào.",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+
+        val adapter = InstalledAppsAdapter(
+            this,
+            apps
+        ) { app, checked ->
+            prefs.edit()
+                .putBoolean("game_${app.packageName}", checked)
+                .apply()
+
+            updateGameCount()
+        }
+
+        val listView = ListView(this).apply {
+            this.adapter = adapter
+            divider = null
+            setBackgroundColor(navy)
+        }
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("CHỌN GAME CỦA BẠN")
+            .setView(listView)
+            .setPositiveButton("HOÀN TẤT", null)
+            .create()
+
+        dialog.show()
+
+        dialog.window?.setBackgroundDrawable(
+            background(navy, 18)
+        )
+
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.92f).toInt(),
+            dp(520)
+        )
+    }
+
+    private fun updateGameCount() {
+        if (!::gameCountText.isInitialized) return
+
+        val count = prefs.all.count { entry ->
+            entry.key.startsWith("game_") && entry.value == true
+        }
+
+        gameCountText.text = "Đã chọn $count ứng dụng làm game"
+    }
+
     private fun makeCard(): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(15), dp(13), dp(15), dp(13))
             background = this@MainActivity.background(card, 16)
-            val params = LinearLayout.LayoutParams(
-                -1, -2
-            )
+
+            val params = LinearLayout.LayoutParams(-1, -2)
             params.bottomMargin = dp(12)
             layoutParams = params
         }
@@ -286,6 +421,7 @@ class MainActivity : Activity() {
                 Uri.parse("package:$packageName")
             )
             startActivity(intent)
+
             Toast.makeText(
                 this,
                 "Hãy cấp quyền hiển thị trên ứng dụng khác rồi bật HUD.",
@@ -304,7 +440,11 @@ class MainActivity : Activity() {
             startForegroundService(intent)
         } catch (e: Exception) {
             prefs.edit().putBoolean("hud_enabled", false).apply()
-            Toast.makeText(this, "Không thể bật HUD: ${e.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                this,
+                "Không thể bật HUD: ${e.message}",
+                Toast.LENGTH_LONG
+            ).show()
         }
 
         updateStatus()
@@ -323,6 +463,7 @@ class MainActivity : Activity() {
         if (!::statusText.isInitialized) return
 
         val enabled = prefs.getBoolean("hud_enabled", false)
+
         statusText.text = if (enabled) {
             "● HUD ĐANG BẬT"
         } else {
