@@ -2,7 +2,6 @@
 package com.fpsmonitor.app
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.os.Bundle
 import android.content.Intent
 import android.net.Uri
@@ -14,7 +13,6 @@ import android.view.Gravity
 import android.view.View
 import android.widget.*
 import android.content.Context
-import android.content.pm.PackageManager
 
 class MainActivity : Activity() {
 
@@ -222,7 +220,12 @@ class MainActivity : Activity() {
             setTextColor(navy)
             setBackgroundColor(cyan)
             setOnClickListener {
-                showInstalledApps()
+                startActivity(
+                    Intent(
+                        this@MainActivity,
+                        GameSelectionActivity::class.java
+                    )
+                )
             }
         }
         gameCard.addView(chooseGameButton)
@@ -246,96 +249,13 @@ class MainActivity : Activity() {
         root.addView(help)
     }
 
-    private fun showInstalledApps() {
-        val pm = packageManager
-
-        val intent = Intent(Intent.ACTION_MAIN).apply {
-            addCategory(Intent.CATEGORY_LAUNCHER)
-        }
-
-        val apps = try {
-            pm.queryIntentActivities(intent, 0)
-                .mapNotNull { resolveInfo ->
-                    val packageName =
-                        resolveInfo.activityInfo?.packageName ?: return@mapNotNull null
-
-                    if (packageName == this.packageName) {
-                        return@mapNotNull null
-                    }
-
-                    val appName = resolveInfo.loadLabel(pm).toString()
-
-                    InstalledApp(
-                        packageName = packageName,
-                        appName = appName,
-                        icon = resolveInfo.loadIcon(pm),
-                        isGame = prefs.getBoolean("game_$packageName", false)
-                    )
-                }
-                .distinctBy { it.packageName }
-                .sortedBy { it.appName.lowercase() }
-                .toMutableList()
-        } catch (e: Exception) {
-            Toast.makeText(
-                this,
-                "Không thể tải danh sách ứng dụng.",
-                Toast.LENGTH_LONG
-            ).show()
-            return
-        }
-
-        if (apps.isEmpty()) {
-            Toast.makeText(
-                this,
-                "Không tìm thấy ứng dụng nào.",
-                Toast.LENGTH_SHORT
-            ).show()
-            return
-        }
-
-        val adapter = InstalledAppsAdapter(
-            this,
-            apps
-        ) { app, checked ->
-            prefs.edit()
-                .putBoolean("game_${app.packageName}", checked)
-                .apply()
-
-            updateGameCount()
-        }
-
-        val listView = ListView(this).apply {
-            this.adapter = adapter
-            divider = null
-            setBackgroundColor(navy)
-        }
-
-        val dialog = AlertDialog.Builder(this)
-            .setTitle("CHỌN GAME CỦA BẠN")
-            .setView(listView)
-            .setPositiveButton("HOÀN TẤT", null)
-            .create()
-
-        dialog.show()
-
-        dialog.window?.setBackgroundDrawable(
-            background(navy, 18)
-        )
-
-        dialog.window?.setLayout(
-            (resources.displayMetrics.widthPixels * 0.92f).toInt(),
-            dp(520)
-        )
-    }
-
     private fun updateGameCount() {
         if (!::gameCountText.isInitialized) return
 
-        val count = prefs.all.count { entry ->
-            entry.key.startsWith("game_") && entry.value == true
-        }
+        val selected = prefs.getStringSet("selected_games", emptySet())
+            ?: emptySet()
 
-        gameCountText.text = "Đã chọn $count ứng dụng làm game"
+        gameCountText.text = "Đã chọn ${selected.size} ứng dụng làm game"
     }
 
     private fun makeCard(): LinearLayout {
