@@ -131,7 +131,7 @@ class GameSelectionActivity : Activity() {
             textSize = 15f
             setTextColor(white)
             setHintTextColor(muted)
-            singleLine = true
+            isSingleLine = true
             setPadding(dp(14), 0, dp(14), 0)
             background = bg(card, 14)
         }
