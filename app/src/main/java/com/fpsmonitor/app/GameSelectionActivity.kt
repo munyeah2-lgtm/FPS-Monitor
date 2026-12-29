@@ -4,7 +4,6 @@ package com.fpsmonitor.app
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -12,8 +11,6 @@ import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
-import android.view.View
-import android.view.ViewGroup
 import android.widget.*
 
 class GameSelectionActivity : Activity() {
@@ -28,31 +25,30 @@ class GameSelectionActivity : Activity() {
     private val white = Color.WHITE
     private val muted = Color.rgb(155, 170, 195)
 
-    private lateinit var adapter: GameAdapter
-    private lateinit var countText: TextView
-
-    private val allApps = mutableListOf<AppItem>()
+    private val allApps = mutableListOf<InstalledApp>()
+    private val visibleApps = mutableListOf<InstalledApp>()
     private val selectedApps = mutableSetOf<String>()
 
-    data class AppItem(
-        val name: String,
-        val packageName: String,
-        val icon: android.graphics.drawable.Drawable
-    )
+    private lateinit var adapter: InstalledAppsAdapter
+    private lateinit var countText: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        selectedApps.addAll(
-            prefs.getStringSet("selected_games", emptySet()) ?: emptySet()
-        )
+        val saved = prefs.getStringSet(
+            "selected_games",
+            emptySet()
+        ) ?: emptySet()
+
+        selectedApps.addAll(saved)
 
         loadApps()
         buildScreen()
     }
 
-    private fun dp(value: Int): Int =
-        (value * resources.displayMetrics.density).toInt()
+    private fun dp(value: Int): Int {
+        return (value * resources.displayMetrics.density).toInt()
+    }
 
     private fun bg(color: Int, radius: Int): GradientDrawable {
         return GradientDrawable().apply {
@@ -73,24 +69,34 @@ class GameSelectionActivity : Activity() {
 
         results.forEach { info ->
             try {
-                val packageName = info.activityInfo.packageName
+                val appPackage = info.activityInfo.packageName
 
-                if (packageName == packageName()) return@forEach
+                if (appPackage == this@GameSelectionActivity.packageName) {
+                    return@forEach
+                }
 
-                val item = AppItem(
-                    name = info.loadLabel(pm).toString(),
-                    packageName = packageName,
-                    icon = info.loadIcon(pm)
+                val app = InstalledApp(
+                    packageName = appPackage,
+                    appName = info.loadLabel(pm).toString(),
+                    icon = info.loadIcon(pm),
+                    isGame = selectedApps.contains(appPackage)
                 )
 
-                if (allApps.none { it.packageName == item.packageName }) {
-                    allApps.add(item)
+                if (allApps.none {
+                    it.packageName == app.packageName
+                }) {
+                    allApps.add(app)
                 }
+
             } catch (_: Exception) {
             }
         }
 
-        allApps.sortBy { it.name.lowercase() }
+        allApps.sortBy {
+            it.appName.lowercase()
+        }
+
+        visibleApps.addAll(allApps)
     }
 
     private fun buildScreen() {
@@ -108,6 +114,7 @@ class GameSelectionActivity : Activity() {
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(cyan)
         }
+
         root.addView(header)
 
         val subtitle = TextView(this).apply {
@@ -116,6 +123,7 @@ class GameSelectionActivity : Activity() {
             setTextColor(muted)
             setPadding(0, dp(6), 0, dp(18))
         }
+
         root.addView(subtitle)
 
         val search = EditText(this).apply {
@@ -158,6 +166,7 @@ class GameSelectionActivity : Activity() {
             label,
             LinearLayout.LayoutParams(0, -2, 1f)
         )
+
         topRow.addView(countText)
 
         root.addView(
@@ -167,35 +176,49 @@ class GameSelectionActivity : Activity() {
             }
         )
 
-        adapter = GameAdapter()
+        adapter = InstalledAppsAdapter(
+            this,
+            visibleApps
+        ) { app, checked ->
+
+            if (checked) {
+                selectedApps.add(app.packageName)
+            } else {
+                selectedApps.remove(app.packageName)
+            }
+
+            updateCount()
+        }
 
         val list = ListView(this).apply {
             this.adapter = this@GameSelectionActivity.adapter
             divider = null
             dividerHeight = dp(7)
-            selector = android.graphics.drawable.ColorDrawable(
-                Color.TRANSPARENT
-            )
             setBackgroundColor(navy)
             isVerticalScrollBarEnabled = true
         }
 
         root.addView(
             list,
-            LinearLayout.LayoutParams(-1, 0, 1f)
+            LinearLayout.LayoutParams( -1, 0, 1f)
         )
 
         search.addTextChangedListener(object : TextWatcher {
+
             override fun beforeTextChanged(
-                s: CharSequence?, start: Int, count: Int, after: Int
+                s: CharSequence?,
+                start: Int,
+                count: Int,
+                after: Int
             ) {}
 
             override fun onTextChanged(
-                s: CharSequence?, start: Int,
-                before: Int, count: Int
+                s: CharSequence?,
+                start: Int,
+                before: Int,
+                count: Int
             ) {
-                adapter.filterText = s?.toString().orEmpty()
-                adapter.notifyDataSetChanged()
+                filterApps(s?.toString().orEmpty())
             }
 
             override fun afterTextChanged(s: Editable?) {}
@@ -212,6 +235,7 @@ class GameSelectionActivity : Activity() {
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(navy)
             background = bg(cyan, 14)
+
             setOnClickListener {
                 prefs.edit()
                     .putStringSet(
@@ -234,94 +258,24 @@ class GameSelectionActivity : Activity() {
         updateCount()
     }
 
+    private fun filterApps(query: String) {
+        visibleApps.clear()
+
+        visibleApps.addAll(
+            allApps.filter {
+                it.appName.contains(
+                    query,
+                    ignoreCase = true
+                )
+            }
+        )
+
+        adapter.notifyDataSetChanged()
+    }
+
     private fun updateCount() {
         if (::countText.isInitialized) {
             countText.text = "ĐÃ CHỌN ${selectedApps.size}"
-        }
-    }
-
-    private inner class GameAdapter : BaseAdapter() {
-
-        var filterText = ""
-
-        private val filteredApps: List<AppItem>
-            get() = allApps.filter {
-                it.name.contains(filterText, ignoreCase = true)
-            }
-
-        override fun getCount(): Int = filteredApps.size
-
-        override fun getItem(position: Int): AppItem =
-            filteredApps[position]
-
-        override fun getItemId(position: Int): Long =
-            position.toLong()
-
-        override fun getView(
-            position: Int,
-            convertView: View?,
-            parent: ViewGroup
-        ): View {
-            val item = getItem(position)
-
-            val row = LinearLayout(this@GameSelectionActivity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(12), dp(8), dp(12), dp(8))
-                background = bg(card, 14)
-            }
-
-            val icon = ImageView(this@GameSelectionActivity).apply {
-                setImageDrawable(item.icon)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-            }
-
-            row.addView(
-                icon,
-                LinearLayout.LayoutParams(dp(38), dp(38))
-            )
-
-            val name = TextView(this@GameSelectionActivity).apply {
-                text = item.name
-                textSize = 15f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(white)
-                gravity = Gravity.CENTER_VERTICAL
-                maxLines = 2
-                setPadding(dp(12), 0, dp(6), 0)
-            }
-
-            row.addView(
-                name,
-                LinearLayout.LayoutParams(0, -1, 1f)
-            )
-
-            val check = CheckBox(this@GameSelectionActivity).apply {
-                buttonTintList =
-                    android.content.res.ColorStateList(
-                        arrayOf(
-                            intArrayOf(android.R.attr.state_checked),
-                            intArrayOf()
-                        ),
-                        intArrayOf(cyan, muted)
-                    )
-
-                isChecked = selectedApps.contains(item.packageName)
-
-                setOnCheckedChangeListener { _, checked ->
-                    if (checked) {
-                        selectedApps.add(item.packageName)
-                    } else {
-                        selectedApps.remove(item.packageName)
-                    }
-
-                    updateCount()
-                }
-            }
-
-            row.addView(check)
-
-            return row
         }
     }
 }
