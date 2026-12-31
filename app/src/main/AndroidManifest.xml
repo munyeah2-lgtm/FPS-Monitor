@@ -4,11 +4,8 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-
-    <!-- Quyền truy cập thống kê sử dụng ứng dụng -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
 
-    <!-- Cho phép tìm các ứng dụng có biểu tượng khởi chạy -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
@@ -24,11 +21,10 @@
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:usesCleartextTraffic="false">
 
+        <!-- Màn hình chính -->
         <activity
             android:name=".MainActivity"
             android:exported="true">
-    android:name=".GameSelectionActivity"
-    android:exported="false" />
 
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -37,6 +33,12 @@
 
         </activity>
 
+        <!-- Màn hình chọn game -->
+        <activity
+            android:name=".GameSelectionActivity"
+            android:exported="false" />
+
+        <!-- Dịch vụ HUD -->
         <service
             android:name=".HudService"
             android:exported="false"
